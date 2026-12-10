@@ -407,7 +407,8 @@ var EXTRA='.accts button.card{width:100%;text-align:inherit;cursor:pointer;color
 +'.big-num{font-size:1.9rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}'
 +'.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.bnav a span{font-size:.78rem}'
 +'.bar i{display:block;height:100%;background:var(--brand)}'
-+'.qk{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}';
++'.qk{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}'
++'.exp-bar{display:flex;gap:.5rem;flex-wrap:wrap;margin:.4rem 0 .9rem}.exp-bar .btn{flex:1 1 150px}';
 
 /* ---------- small helpers ---------- */
 function $(i){return document.getElementById(i);}
@@ -531,8 +532,11 @@ function validSession(){
 
 /* ---------- shared view pieces ---------- */
 function page(title,lead,body,back){
+  var exp='<div class="exp-bar noprint" role="group" aria-label="تصدير">'
+    +'<button type="button" class="btn ghost" data-a="exp_pdf">تصدير PDF</button>'
+    +'<button type="button" class="btn ghost" data-a="exp_xls">تصدير Excel</button></div>';
   return '<section class="sec">'+(back?'<button class="link" data-a="go" data-r="'+back+'">رجوع</button>':'')
-    +'<h1>'+title+'</h1>'+(lead?'<p class="lead">'+lead+'</p>':'')+(body||'')+'</section>';
+    +'<h1>'+title+'</h1>'+(lead?'<p class="lead">'+lead+'</p>':'')+exp+(body||'')+'</section>';
 }
 function tiles(l){
   return '<div class="tiles">'+l.map(function(x){
@@ -1598,6 +1602,80 @@ SCR.admin.print=function(){
     +brandHead()+card('',tbl(['الطالب','متوسط الدرجات','التقدير','نسبة الحضور'],rows)),'more');
 };
 ACT.print=function(){window.print();};
+/* ===== export PDF / Excel (all sections, current filtered view) ===== */
+function expTitle(){var t=document.querySelector('.sec h1');return t?expClean(t.textContent):'تقرير';}
+function expClean(s){return String(s==null?'':s).replace(/\s+/g,' ').trim();}
+function expCollect(){
+  var sets=[],tabs=document.querySelectorAll('main table, .wrap table'),i,j,k,m,q;
+  for(i=0;i<tabs.length;i++){
+    var tb=tabs[i],heads=[],rows=[],th=tb.querySelectorAll('thead th');
+    if(!th.length)th=tb.querySelectorAll('tr:first-child th, tr:first-child td');
+    for(j=0;j<th.length;j++)heads.push(expClean(th[j].textContent));
+    var trs=tb.querySelectorAll('tbody tr');if(!trs.length)trs=tb.querySelectorAll('tr');
+    for(k=0;k<trs.length;k++){
+      var cells=trs[k].querySelectorAll('td,th'),row=[];
+      for(m=0;m<cells.length;m++)row.push(expClean(cells[m].textContent));
+      if(row.length)rows.push(row);
+    }
+    if(heads.length||rows.length)sets.push({heads:heads,rows:rows});
+  }
+  if(!sets.length){
+    var bars=document.querySelectorAll('.barrow');
+    if(bars.length){
+      var br=[];
+      for(q=0;q<bars.length;q++){
+        var sp=bars[q].querySelector('span'),bb=bars[q].querySelector('b');
+        br.push([expClean(sp?sp.textContent:''),expClean(bb?bb.textContent:'')]);
+      }
+      sets.push({heads:['البند','القيمة'],rows:br});
+    }
+    var its=document.querySelectorAll('.items .item');
+    if(its.length){
+      var r2=[];
+      for(q=0;q<its.length;q++){
+        var b=its[q].querySelector('b'),sm=its[q].querySelector('small');
+        r2.push([expClean(b?b.textContent:its[q].textContent),expClean(sm?sm.textContent:'')]);
+      }
+      sets.push({heads:['البيان','تفاصيل'],rows:r2});
+    }
+  }
+  return sets;
+}
+function expFileName(ext){return (expTitle()||'SmartSchool').replace(/[\\/:*?"<>|]/g,'-')+'-'+NOW+'.'+ext;}
+function expTablesHTML(sets){
+  return sets.map(function(s2){
+    var out='<table border="1" cellspacing="0" cellpadding="6" dir="rtl" style="border-collapse:collapse;width:100%;margin:12px 0;font-family:Tahoma,Arial">';
+    if(s2.heads.length)out+='<thead><tr>'+s2.heads.map(function(x){return '<th style="background:#1F5FA8;color:#ffffff">'+h(x)+'</th>';}).join('')+'</tr></thead>';
+    out+='<tbody>'+s2.rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+h(c)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table>';
+    return out;
+  }).join('');
+}
+ACT.exp_xls=function(){
+  var sets=expCollect();
+  if(!sets.length){toast('لا توجد بيانات قابلة للتصدير في هذه الشاشة.');return;}
+  var html='<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl" lang="ar"><head><meta charset="utf-8"><title>'+h(expTitle())+'</title></head><body>'
+    +'<h2 style="font-family:Tahoma">'+h(schoolName())+' - '+h(expTitle())+'</h2><p style="font-family:Tahoma">تاريخ التصدير: '+NOW+'</p>'
+    +expTablesHTML(sets)+'</body></html>';
+  var blob=new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=expFileName('xls');
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  toast('تم تنزيل Excel: '+expFileName('xls'));
+};
+ACT.exp_pdf=function(){
+  var sets=expCollect();
+  if(!sets.length){toast('لا توجد بيانات قابلة للتصدير في هذه الشاشة.');return;}
+  toast('جارٍ تجهيز PDF - اختر "حفظ كـ PDF" في نافذة الطباعة.');
+  var title=expTitle();
+  var doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+h(title)+' - '+h(schoolName())+'</title>'
+    +'<style>body{font-family:Tahoma,Arial,sans-serif;color:#111111;margin:24px}h1{color:#1F5FA8;border-bottom:3px solid #7A8B3D;padding-bottom:8px}table{border-collapse:collapse;width:100%;margin:12px 0}th{background:#1F5FA8;color:#ffffff}th,td{border:1px solid #bbbbbb;padding:6px 8px;text-align:right}</style></head><body>'
+    +'<h1>'+h(schoolName())+' - '+h(title)+'</h1><p>تاريخ التصدير: '+NOW+'</p>'+expTablesHTML(sets)
+    +'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},300);};</scr'+'ipt></body></html>';
+  var w=window.open('','_blank');
+  if(!w){toast('تعذر فتح نافذة PDF - جرّب السماح بالنوافذ المنبثقة.');return;}
+  w.document.open();w.document.write(doc);w.document.close();
+};
+
 SCR.admin.years=function(){
   var list=DB.years.map(function(y){return item(y,y===DB.cur?'السنة الحالية':'',pill(y===DB.cur?'حالية':'سابقة',y===DB.cur?'ok':''));});
   return page('السنوات الدراسية','في هذا النموذج، إضافة السنة تحفظ الاسم فقط ولا تنقل الطلاب أو الدرجات.',
