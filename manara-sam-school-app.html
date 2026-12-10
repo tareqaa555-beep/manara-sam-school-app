@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مدارس منارة سام الحديثة — تطبيق تجريبي لإدارة المدرسة</title>
-<meta name="description" content="تطبيق تجريبي عربي لإدارة مدارس منارة سام الحديثة، يضم واجهات المدير والمعلم والطالب وولي الأمر لإدارة الحضور والجداول والواجبات والدرجات والرسوم والرسائل. يستخدم بيانات محلية تجريبية ولا يتصل بخادم أو نظام مدرسي فعلي.">
+<title>مدارس منارة سام الحديثة — نموذج تجريبي</title>
+<meta name="description" content="نموذج تجريبي لنظام إدارة مدرسة، ببيانات وهمية.">
 <meta name="hyv-type" content="dashboard">
 <meta name="hyv-layout" content="wide">
 <meta name="hyv-look" content="own">
@@ -282,6 +282,9 @@ h1{padding-inline-start:.65rem;border-inline-start:5px solid var(--gold-hi);bord
 .bnav a.on{color:var(--brand)}
 .login-hero small{color:var(--muted)}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#B82828">
 </head>
 <body>
@@ -2804,5 +2807,6 @@ ACT.gdelok=function(el){
 boot();
 })();
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 </body>
 </html>
